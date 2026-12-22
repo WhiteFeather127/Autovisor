@@ -4,8 +4,10 @@ from playwright.async_api import Page
 
 
 LOGIN_HOSTS = {"login.zhihuishu.com", "passport.zhihuishu.com"}
-LOGIN_USERNAME_SELECTOR = "#lUsername, input[name='mobile']"
-LOGIN_PASSWORD_SELECTOR = "#lPassword, input[type='password']"
+LOGIN_USERNAME_SELECTOR = (
+    "#lUsername, input[name='username'], input[name='mobile']"
+)
+LOGIN_PASSWORD_SELECTOR = "#lPassword, input[name='password'], input[type='password']"
 LOGIN_SUBMIT_SELECTOR = ".wall-sub-btn, .btn-block__grandient_login, button[type='submit']"
 
 
