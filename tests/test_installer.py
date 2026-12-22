@@ -1,3 +1,5 @@
+import os
+import tempfile
 import unittest
 from types import SimpleNamespace
 from contextlib import redirect_stdout
@@ -9,6 +11,7 @@ from modules.installer import (
     build_wheel_url,
     install_package,
     is_compatible_wheel,
+    is_installed,
     runtime_packages,
     validate_python_version,
     wheel_tags,
@@ -58,6 +61,38 @@ class InstallerTests(unittest.TestCase):
             "opencv_python-4.10.0.82-cp37-abi3-win_amd64.whl",
             "opencv-python", "4.10.0.82", "cp311", "cp311", "win_amd64",
         ))
+
+    def test_opencv_wheel_must_match_full_build_version(self):
+        self.assertFalse(is_compatible_wheel(
+            "opencv_python-4.10.0.82-cp37-abi3-win_amd64.whl",
+            "opencv-python", "4.10.0.84", "cp313", "cp313", "win_amd64",
+        ))
+        self.assertTrue(is_compatible_wheel(
+            "opencv_python-4.10.0.84-cp37-abi3-win_amd64.whl",
+            "opencv-python", "4.10.0.84", "cp313", "cp313", "win_amd64",
+        ))
+
+    def test_ignores_stale_package_without_importing_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "opencv_python-4.10.0.82.dist-info"))
+            with patch("modules.installer.get_res_dir", return_value=root), patch(
+                "modules.installer.import_module"
+            ) as import_module:
+                module, installed = is_installed("opencv-python", "4.10.0.84")
+            self.assertIsNone(module)
+            self.assertFalse(installed)
+            import_module.assert_not_called()
+
+    def test_treats_import_failure_as_not_installed(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "opencv_python-4.10.0.84.dist-info"))
+            with patch("modules.installer.get_res_dir", return_value=root), patch(
+                "modules.installer.import_module",
+                side_effect=AttributeError("_ARRAY_API not found"),
+            ):
+                module, installed = is_installed("opencv-python", "4.10.0.84")
+            self.assertIsNone(module)
+            self.assertFalse(installed)
 
     def test_rejects_free_threaded_wheel(self):
         self.assertTrue(is_compatible_wheel(

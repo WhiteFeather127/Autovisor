@@ -66,9 +66,9 @@ def is_compatible_wheel(filename, package, version, python_tag, abi_tag, platfor
     if not tags:
         return False
     wheel_version, wheel_python, wheel_abi, wheel_platform = tags
-    requested_version = normalize_version(package, version) if version else None
-    actual_version = normalize_version(package, wheel_version)
-    if (requested_version and actual_version != requested_version) or wheel_platform != platform_tag:
+    # wheel 匹配必须比较完整版本号: opencv-python 的 4.10.0.82 与 4.10.0.84
+    # 归一化后都会变成 4.10.0, 但只有 4.10.0.84 支持 NumPy 2。
+    if (version and wheel_version != version) or wheel_platform != platform_tag:
         return False
     # 精确匹配 python/abi 标签: 子串匹配会把 cp313t(自由线程) 误当成 cp313。
     python_ok = wheel_python == python_tag or "py3" in wheel_python
@@ -248,7 +248,18 @@ def download_wheel(mirror_name, base_url, package_name, version=None, config_obj
     return whl_path
 
 
+def has_installed_dist_info(package, version, res_dir=None):
+    res_dir = get_res_dir() if res_dir is None else res_dir
+    dist_name = package.replace("-", "_")
+    return os.path.isdir(os.path.join(res_dir, f"{dist_name}-{version}.dist-info"))
+
+
 def is_installed(package, version):
+    # 先按 dist-info 目录校验完整版本, 避免把旧版本(如 opencv 4.10.0.82)提前
+    # 导入当前进程: 旧扩展在 NumPy 2 下会直接失败, 且失败后 pyd 文件被占用,
+    # 导致后续覆盖安装时报拒绝访问。
+    if not has_installed_dist_info(package, version):
+        return None, False
     try:
         # 尝试导入 package
         module = import_module(mapping[package])
@@ -259,7 +270,8 @@ def is_installed(package, version):
             return None, False
         logger.info(f"{package}-{version} 已安装！")
         return module, True
-    except ImportError:
+    except Exception as e:
+        logger.warn(f"检测到 {package} 无法导入，将重新安装：{e}")
         return None, False
 
 
