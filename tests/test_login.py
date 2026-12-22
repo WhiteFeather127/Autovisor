@@ -46,6 +46,11 @@ class LoginUrlTests(unittest.TestCase):
         self.assertIn("--window-position=0,0", args)
         self.assertIn(("viewport",), args)
 
+    def test_init_page_keeps_page_visible(self):
+        names = init_page.__code__.co_names
+        self.assertIn("KEEP_VISIBLE_ARGS", names)
+        self.assertIn("ANTI_HIDDEN_JS", names)
+
 
 if __name__ == "__main__":
     unittest.main()

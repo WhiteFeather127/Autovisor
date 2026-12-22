@@ -1,3 +1,4 @@
+import sys
 import unittest
 from unittest import mock
 
@@ -16,6 +17,12 @@ class _Logger:
         self.throttled.append((key, msg))
 
     def debug(self, msg):
+        pass
+
+    def info(self, *_args, **_kwargs):
+        pass
+
+    def warn(self, *_args, **_kwargs):
         pass
 
     def log_exception(self, msg, exc=None, shift=False):
@@ -204,6 +211,39 @@ class OptimizePageTests(LoggerPatchMixin, unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(utils, "evaluate_js", evaluate_js):
             await utils.optimize_page(page, config, catalog)
         evaluate_js.assert_not_awaited()
+
+
+class _FakeWindow:
+    def __init__(self, maximized=False):
+        self._hWnd = 0x1234
+        self.isMaximized = maximized
+        self.restored = False
+        self.hidden = False
+
+    def restore(self):
+        self.restored = True
+        self.isMaximized = False
+
+    def hide(self):
+        self.hidden = True
+
+
+class WindowVisibilityTests(LoggerPatchMixin, unittest.IsolatedAsyncioTestCase):
+    @unittest.skipIf(sys.platform != "win32", "Windows 窗口管理测试")
+    async def test_hide_window_moves_offscreen_instead_of_hiding(self):
+        window = _FakeWindow(maximized=True)
+        user32 = mock.Mock()
+        fake_ctypes = mock.Mock()
+        fake_ctypes.windll.user32 = user32
+        with mock.patch.object(utils, "ctypes", fake_ctypes), mock.patch.object(
+            utils, "get_browser_window", mock.AsyncMock(return_value=window)
+        ):
+            await utils.hide_window(None)
+        self.assertFalse(window.hidden)
+        self.assertTrue(window.restored)
+        user32.SetWindowPos.assert_called_once_with(
+            window._hWnd, 0, -32000, -32000, 0, 0, 0x0001 | 0x0004 | 0x0010
+        )
 
 
 if __name__ == "__main__":

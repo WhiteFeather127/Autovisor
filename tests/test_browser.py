@@ -4,7 +4,10 @@ import unittest
 from pathlib import Path
 
 from modules.browser import (
+    ANTI_HIDDEN_JS,
+    KEEP_VISIBLE_ARGS,
     BrowserSession,
+    _launch_args,
     create_browser_session,
     get_effective_driver,
     is_loopback_cdp_endpoint,
@@ -51,6 +54,17 @@ class BrowserResolutionTests(unittest.TestCase):
         self.assertTrue(is_loopback_cdp_endpoint("ws://127.0.0.1:9222/devtools/browser/x"))
         self.assertTrue(is_loopback_cdp_endpoint("http://localhost:9222"))
         self.assertFalse(is_loopback_cdp_endpoint("ws://example.com:9222/devtools/browser/x"))
+
+    def test_launch_args_disable_occlusion_and_background_throttling(self):
+        args = _launch_args(_Config())["args"]
+        for flag in KEEP_VISIBLE_ARGS:
+            self.assertIn(flag, args)
+
+    def test_anti_hidden_script_overrides_visibility_and_focus(self):
+        self.assertIn("visibilityState", ANTI_HIDDEN_JS)
+        self.assertIn("hasFocus", ANTI_HIDDEN_JS)
+        self.assertIn("visibilitychange", ANTI_HIDDEN_JS)
+        self.assertIn("blur", ANTI_HIDDEN_JS)
 
 
 class _Page:

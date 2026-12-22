@@ -7,6 +7,34 @@ from playwright.async_api import Browser, BrowserContext, Page, Playwright
 from playwright._impl._errors import TargetClosedError
 
 
+# 关闭 Chromium 的原生窗口遮挡检测与后台节流: 窗口被其他程序遮挡或移出屏幕时,
+# 页面仍保持 visible, 播放器和计时器不会被暂停。
+KEEP_VISIBLE_ARGS = (
+    "--disable-features=CalculateNativeWinOcclusion",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
+)
+
+# 页面级兜底: 防止站点脚本根据可见性/焦点事件自行暂停播放或停止上报进度。
+ANTI_HIDDEN_JS = """
+(() => {
+  const p = Document.prototype;
+  for (const [k, v] of [['hidden', false], ['webkitHidden', false],
+                        ['visibilityState', 'visible'], ['webkitVisibilityState', 'visible']]) {
+    Object.defineProperty(p, k, { get: () => v, configurable: true });
+  }
+  p.hasFocus = () => true;
+  const stop = (e) => e.stopImmediatePropagation();
+  for (const t of [window, document]) {
+    for (const ev of ['visibilitychange', 'webkitvisibilitychange', 'blur', 'pagehide', 'freeze']) {
+      t.addEventListener(ev, stop, true);
+    }
+  }
+})();
+"""
+
+
 @dataclass
 class BrowserSession:
     browser: Browser
@@ -87,6 +115,7 @@ def _launch_args(config) -> dict:
         "args": [
             "--window-size=1600,900",
             "--window-position=100,100",
+            *KEEP_VISIBLE_ARGS,
         ],
     }
     if executable_path:

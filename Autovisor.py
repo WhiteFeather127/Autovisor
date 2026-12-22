@@ -12,6 +12,7 @@ from playwright._impl._errors import TargetClosedError
 
 from modules import installer, updater
 from modules.banner import print_banner
+from modules.browser import ANTI_HIDDEN_JS, KEEP_VISIBLE_ARGS
 from modules.configs import Config, ConfigError
 from modules.course_runner import (
     CourseOutcome,
@@ -127,6 +128,7 @@ async def init_page(p: Playwright, config, cookies) -> tuple[Page, BrowserContex
             "--start-maximized",
             f"--window-size={screen_width},{screen_height}",
             "--window-position=0,0",
+            *KEEP_VISIBLE_ARGS,
         ],
     }
     try:
@@ -151,6 +153,8 @@ async def init_page(p: Playwright, config, cookies) -> tuple[Page, BrowserContex
         js = f.read()
     await page.add_init_script(js)
     logger.debug("stealth.js执行完成.")
+    await page.add_init_script(ANTI_HIDDEN_JS)
+    logger.debug("页面可见性伪装脚本执行完成.")
     page.set_default_timeout(24 * 3600 * 1000)
 
     return page, context

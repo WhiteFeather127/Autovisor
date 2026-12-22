@@ -157,7 +157,20 @@ async def hide_window(page: Page) -> None:
         return
     window = await get_browser_window(page)
     if window:
-        window.hide()
+        # 不能 hide() 或最小化: 窗口不可见时 Chromium 会把页面判定为 hidden,
+        # 导致播放器暂停、进度不再上报。保持显示状态并移到屏幕外。
+        if window.isMaximized:
+            window.restore()
+        SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x0001, 0x0004, 0x0010
+        ctypes.windll.user32.SetWindowPos(
+            window._hWnd,
+            0,
+            -32000,
+            -32000,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        )
         logger.info("播放窗口已自动隐藏,将在需要安全验证时显示.")
     else:
         logger.warn("未找到播放窗口!")
